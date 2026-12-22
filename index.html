@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tiny Garden Racer</title>
+<link rel="icon" type="image/png" href="icons/icon-64.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" as="image" href="assets/splash.jpg">
+<meta name="theme-color" content="#2f7d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garden Racer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="claude:search" content="Tiny Garden Racer is a 3D endless runner game. You drive a tiny toy car across tables, planter boxes and soil beds through eight worlds: a tomato greenhouse, an autumn pumpkin garden, an enchanted forest at night, a kitchen, Christmas, a toy room, an aquarium and a workshop. Swipe to change lanes, make big jumps, collect coins, finish daily missions and buy cars and upgrades.">
+<link rel="preload" as="font" type="font/woff2" href="fonts/baloo-2-latin-800-normal.woff2" crossorigin>
+<style>
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/baloo-2-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:800 900;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format('woff2')}
+</style>
+<style>
+:root{--green:#2f7d32;--leaf:#4caf50;--red:#e53b2c;--sun:#ffcf3f;--ink:#2a1c12;--card:rgba(255,250,236,.94)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#eae2c3;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#fff6d6,#e9dcae 60%,#cdbb83);z-index:20;transition:opacity .6s}
+#loading.gone{opacity:0;pointer-events:none}
+.licon{display:block;width:112px;height:112px;margin:0 auto 14px;border-radius:26px;box-shadow:0 10px 30px rgba(60,40,10,.3);animation:lpop .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes lpop{from{transform:scale(.6);opacity:0}}
+#loading h1{margin:0 0 4px;font-size:clamp(34px,9vw,52px);line-height:1.05;color:var(--green);text-align:center;text-shadow:0 3px 0 #fff}
+#loading p{margin:0;text-align:center;font-weight:600;opacity:.8}
+.track{width:min(280px,70vw);height:14px;border-radius:10px;background:#fff;margin:18px auto 10px;overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--sun));border-radius:10px;transition:width .3s}
+/* splash picture: the title is painted in it, so only the live bar and message sit over the dirt track */
+#loading{background:#7a5232 url(assets/splash.jpg) 50% 28%/cover no-repeat;place-items:end center}
+#loading>div{width:100%;padding:0 0 calc(9vh + env(safe-area-inset-bottom));text-align:center}
+#loading .licon,#loading h1{display:none}
+#loading .track{width:min(340px,78vw);height:22px;border-radius:14px;background:rgba(255,255,255,.92);border:2px solid rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 2px 4px rgba(0,0,0,.12);margin:12px auto 0;padding:2px}
+#loading #bar{border-radius:10px;background:linear-gradient(90deg,#e8402a,#ff9a2a 70%,#ffc93a)}
+#loading p{font:800 19px/1.2 'Baloo 2',system-ui,sans-serif;color:#fff;opacity:1;text-shadow:0 2px 0 rgba(60,30,10,.7),0 0 12px rgba(0,0,0,.45)}
+#loading>div{display:flex;flex-direction:column-reverse}
+@media (min-aspect-ratio: 10/18){#loading>div{padding-bottom:calc(2.5vh + env(safe-area-inset-bottom))}#loading{background-position:50% 22%}}
+</style>
+<div id="loading"><div><img class="licon" src="icons/icon-192.png" alt=""><h1>Tiny Garden<br>Racer</h1><div class="track"><div id="bar"></div></div><p id="loadmsg">Loading…</p></div></div>
+
+<style>
+#pws{position:fixed;left:14px;top:calc(max(12px,env(safe-area-inset-top)) + 52px);display:flex;flex-direction:column;gap:8px;z-index:6;pointer-events:none}
+.pw{width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--c) var(--p,360deg),rgba(40,30,10,.25) 0);display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.pw img{width:38px;height:38px;border-radius:50%;display:block}
+#pop{position:fixed;left:0;right:0;top:24%;text-align:center;font:900 22px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:.05em;color:#fff;opacity:0;pointer-events:none;z-index:7}
+#pop span{display:inline-block;padding:8px 18px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.3);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+#pop.go{animation:popgo 1.15s ease-out}
+@keyframes popgo{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.12)}30%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+#hud{position:fixed;left:0;right:0;top:0;display:none;justify-content:space-between;align-items:flex-start;padding:max(12px,env(safe-area-inset-top)) 14px 0;pointer-events:none;z-index:5}
+#hud.on{display:flex}
+.pill{background:rgba(255,250,236,.88);border-radius:999px;padding:4px 16px;font-weight:800;font-size:22px;box-shadow:0 3px 10px rgba(60,40,10,.18);display:flex;gap:8px;align-items:center}
+.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#f2c230 60%,#b98310);box-shadow:inset 0 0 0 2px rgba(150,100,10,.5)}
+#pbtn{pointer-events:auto;border:0;width:44px;height:44px;border-radius:50%;background:rgba(255,250,236,.88);font:800 18px 'Baloo 2';color:var(--ink);box-shadow:0 3px 10px rgba(60,40,10,.18)}
+.right{display:flex;gap:8px;align-items:center}
+</style>
+<div id="mvig" style="position:fixed;inset:0;pointer-events:none;z-index:1;display:none;background:radial-gradient(ellipse 85% 75% at 50% 52%,rgba(0,0,0,0) 60%,rgba(0,0,0,.32) 100%)"></div><div id="pws"></div><div id="pop"></div><div id="tut"></div><div id="hud"><div class="pill" id="dist">0 m</div><div class="right"><div class="pill"><span class="coin"></span><span id="coins">0</span></div><button id="pbtn" aria-label="Pause">II</button></div></div>
+
+<style>
+.panel{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;padding:20px 16px max(28px,env(safe-area-inset-bottom));z-index:10;background:linear-gradient(to top,rgba(40,25,10,.45),rgba(40,25,10,0) 55%)}
+.panel.on{display:flex}
+.card{width:min(380px,100%);background:var(--card);border-radius:28px;padding:20px 22px 22px;text-align:center;box-shadow:0 12px 40px rgba(40,25,10,.35)}
+.card h2{margin:0;font-size:clamp(32px,8vw,44px);line-height:1.05;color:var(--green)}
+.card p{margin:4px 0 0;font-weight:600}
+.big{display:block;width:100%;margin-top:16px;border:0;border-radius:18px;padding:12px;font:800 26px 'Baloo 2';color:#fff;background:linear-gradient(#ff5a45,#d8301f);box-shadow:0 5px 0 #a3200f;cursor:pointer}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a3200f}
+.row{display:flex;gap:8px;margin-top:10px}
+.small{flex:1;border:0;border-radius:14px;padding:10px 6px;font:700 15px 'Baloo 2';background:#efe4c4;color:var(--ink);cursor:pointer;min-height:44px}
+.stats{display:flex;justify-content:center;gap:22px;margin-top:8px;font-size:30px;font-weight:800}
+.stats span{display:flex;align-items:center;gap:6px}
+.hint{font-size:14px;opacity:.75;margin-top:8px}
+.cred{font-size:11px;line-height:1.3;opacity:.55;margin-top:10px}
+/* ---------- main menu ---------- */
+#menu{flex-direction:column;align-items:center;justify-content:flex-start;padding:max(14px,env(safe-area-inset-top)) 16px max(22px,env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(30,18,6,.72),rgba(30,18,6,.15) 42%,rgba(30,18,6,0) 60%,rgba(20,30,10,.35))}
+.mtopbar{width:100%;max-width:460px;display:flex;justify-content:space-between}
+.pill{display:flex;align-items:center;gap:6px;background:rgba(255,250,236,.92);border-radius:999px;padding:5px 14px 5px 8px;font:800 17px 'Baloo 2',system-ui,sans-serif;color:var(--ink);box-shadow:0 3px 0 rgba(120,80,30,.35),0 6px 16px rgba(0,0,0,.2)}
+.pill .coin{width:22px;height:22px}
+#mbestp{padding-left:12px}
+.mlogo{width:min(90vw,440px);margin-top:2vh;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));animation:mfloat 3.4s ease-in-out infinite;pointer-events:none}
+@keyframes mfloat{50%{transform:translateY(-6px) rotate(-.6deg)}}
+.mbottom{margin-top:auto;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
+.bigplay{width:min(300px,80vw);border:0;border-radius:26px;padding:10px 0 12px;cursor:pointer;background:linear-gradient(#ffe066,#ffb020 55%,#ff8a12);box-shadow:0 8px 0 #c25a06,0 14px 26px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.6);animation:mpulse 1.6s ease-in-out infinite}
+.bigplay span{font:900 44px/1 'Baloo 2',system-ui,sans-serif;color:#fff;letter-spacing:.04em;-webkit-text-stroke:2px #b04a06;paint-order:stroke fill;text-shadow:0 4px 0 #b04a06}
+.bigplay:active{transform:translateY(6px);box-shadow:0 2px 0 #c25a06,0 6px 14px rgba(0,0,0,.3);animation:none}
+@keyframes mpulse{50%{transform:scale(1.04)}}
+.mhint{margin:14px 0 12px;font:700 14px 'Baloo 2',system-ui,sans-serif;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.6);opacity:.95}
+.mtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+.tile{position:relative;border:0;border-radius:20px;padding:9px 2px 7px;background:linear-gradient(#fffaf0,#efe1bf);box-shadow:0 5px 0 #b79a63,0 10px 18px rgba(0,0,0,.28);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tile i{font-style:normal;font-size:28px;line-height:1.15}
+.tile span{font:800 12.5px 'Baloo 2',system-ui,sans-serif;color:var(--ink)}
+.tile:active{transform:translateY(4px);box-shadow:0 1px 0 #b79a63,0 4px 10px rgba(0,0,0,.25)}
+.tile em{position:absolute;top:-6px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#e8402a;color:#fff;font:800 12px/22px system-ui,sans-serif;font-style:normal;padding:0 5px;box-shadow:0 2px 6px rgba(0,0,0,.3);display:none}
+.tile em.on{display:block}
+.tile em.ok{background:#3aa33a}
+#mis .misbox{margin:4px 0 0}
+/* shared buttons in the same style */
+.panel .big{background:linear-gradient(#ffe066,#ffb020 55%,#ff8a12);box-shadow:0 6px 0 #c25a06,0 10px 20px rgba(0,0,0,.25),inset 0 3px 0 rgba(255,255,255,.55);color:#fff;-webkit-text-stroke:1.5px #b04a06;paint-order:stroke fill;text-shadow:0 3px 0 #b04a06;font-weight:900}
+.panel .big:active{box-shadow:0 2px 0 #c25a06}
+/* cards in the same game style as the menu */
+.panel .card{background:linear-gradient(#fffbf2,#f4e8ca);border:3px solid rgba(255,255,255,.9);box-shadow:0 7px 0 #c9ab72,0 18px 40px rgba(30,18,6,.4)}
+#over h2,#pause h2{font-family:'Baloo 2',system-ui,sans-serif;font-weight:900;color:#ff9a1a;-webkit-text-stroke:2px #b04a06;paint-order:stroke fill;text-shadow:0 4px 0 #b04a06;letter-spacing:.02em}
+#over .stats span{background:rgba(255,255,255,.75);border-radius:16px;padding:2px 14px;box-shadow:inset 0 -3px 0 rgba(160,120,60,.25)}
+#over #obest{font-weight:800;color:#2f8f3a}
+#over .row .small,#mis .small,#set .small,#upg .small{background:linear-gradient(#fffaf0,#efe1bf);box-shadow:0 4px 0 #b79a63}
+.top{position:fixed;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}
+.top h1{margin:0;font-size:clamp(40px,11vw,64px);line-height:.95;color:#fff;text-shadow:0 4px 0 var(--green),0 8px 18px rgba(0,0,0,.25)}
+.misbox{background:rgba(255,255,255,.55);border-radius:14px;padding:8px 11px 9px;margin:2px 0 10px;text-align:left}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:5px}
+.mhead span{font-size:11px;opacity:.6}
+.mis{margin:5px 0}
+.mt{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700}
+.mr{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.mr .coin{width:12px;height:12px}
+.mb{position:relative;height:13px;border-radius:7px;background:rgba(60,40,20,.13);margin-top:3px;overflow:hidden}
+.mb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#7ccf5a,#4aa33a);border-radius:7px}
+.mb em{position:absolute;right:6px;top:0;font:700 10px/13px system-ui,sans-serif;font-style:normal;color:#3a2a14}
+.mis.ok .mt{opacity:.55;text-decoration:line-through}
+.mbon{font-size:11px;font-weight:700;opacity:.7;margin-top:6px;text-align:center}
+.mbon.ok{color:#a8740c;opacity:1}
+#omis{margin:-2px 0 10px}
+.gstats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;margin:2px 0 8px;padding:0 16px;font-size:11px;font-weight:700}
+.gst span{display:block;opacity:.7;margin-bottom:2px}
+.gst i{display:flex;gap:2px}
+.gst b,.gst u{flex:1;height:6px;border-radius:3px;background:#e8a21a}
+.gst u{background:rgba(60,40,20,.15)}
+.gperk{grid-column:1/-1;font-size:12px;color:#a8740c}
+#tut{position:fixed;left:50%;top:17%;transform:translateX(-50%);z-index:8;pointer-events:none;text-align:center;color:#fff;background:rgba(20,16,10,.62);border-radius:18px;padding:12px 20px 13px;min-width:230px;opacity:0;transition:opacity .3s}
+#tut.on{opacity:1}
+#tut:not(.on){visibility:hidden}
+#tut b{display:block;font-size:19px;font-weight:900}
+#tut span{display:block;font-size:13px;opacity:.85;margin-top:2px}
+.tic{font-size:30px;line-height:1.1}
+.tic.swipe{animation:tswipe 1.2s ease-in-out infinite}
+.tic.tap{animation:ttap .9s ease-in-out infinite}
+@keyframes tswipe{0%,100%{transform:translateX(-34px)}50%{transform:translateX(34px)}}
+@keyframes ttap{0%,100%{transform:scale(1)}50%{transform:scale(.8) translateY(4px)}}
+.uhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.uhead h2{margin:0;font-size:24px}
+.uhead .small{flex:0 0 auto;padding:8px 12px}
+.ucash{display:flex;align-items:center;gap:4px;font-weight:800;font-size:17px}
+.urow{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.6);border-radius:14px;padding:10px;margin:7px 0;text-align:left}
+.uic{font-size:28px;width:40px;text-align:center}
+.ubody{flex:1;min-width:0}
+.ubody b{display:block;font-size:16px}
+.ubody small{display:block;font-size:12px;opacity:.7;margin:1px 0 5px}
+.upips{display:flex;gap:4px}
+.upips i{flex:1;height:7px;border-radius:4px;background:rgba(60,40,20,.15)}
+.upips i.on{background:linear-gradient(#ffcf4a,#e8a21a)}
+.ubuy{border:0;border-radius:12px;padding:10px 12px;font:800 15px system-ui,sans-serif;background:#4aa33a;color:#fff;display:flex;align-items:center;gap:4px;min-width:84px;justify-content:center;box-shadow:0 3px 0 #2f7a24}
+.ubuy .coin{width:15px;height:15px}
+.ubuy.cant{background:#b8ad9a;box-shadow:0 3px 0 #8f8572}
+.ubuy.max{background:#e8a21a;box-shadow:0 3px 0 #b07510}
+.ubuy.shake{animation:ushake .35s}
+@keyframes ushake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.odone{font-size:14px;font-weight:700;color:#2f8f3a;margin:3px 0}
+</style>
+<div class="panel" id="menu">
+  <div class="mtopbar"><span class="pill"><i class="coin"></i><b id="mcoins">0</b></span><span class="pill" id="mbestp">🏆 <b id="mbestv">0 m</b></span></div>
+  <img class="mlogo" src="assets/logo.webp" alt="Tiny Garden Racer">
+  <p id="mbest" hidden></p>
+  <div class="mbottom">
+    <button class="bigplay" id="play"><span>PLAY</span></button>
+    <p class="mhint">Swipe to steer · tap to jump</p>
+    <div class="mtiles">
+      <button class="tile" id="gbtn"><i>🚗</i><span>Garage</span></button>
+      <button class="tile" id="ubtn"><i>⚡</i><span>Upgrades</span></button>
+      <button class="tile" id="misbtn"><i>📋</i><span>Missions</span><em id="misbadge"></em></button>
+      <button class="tile" id="setbtn"><i>⚙️</i><span>Settings</span></button>
+    </div>
+  </div>
+</div>
+<div class="panel" id="mis">
+  <div class="card">
+    <div class="uhead"><button class="small" id="misback">‹ Back</button><h2>Missions</h2><span class="ucash"></span></div>
+    <div class="misbox" id="mmis"></div>
+  </div>
+</div>
+<div class="panel" id="set">
+  <div class="card">
+    <div class="uhead"><button class="small" id="setback">‹ Back</button><h2>Settings</h2><span class="ucash"></span></div>
+    <div class="row"><button class="small" id="qbtn">Graphics: Auto</button></div>
+    <div class="row"><button class="small" id="mbtn">Music: On</button><button class="small" id="sbtn">Sound: On</button></div>
+    <div class="row" style="display:none"><button class="small" id="ptest" style="flex:1">⏱ Speed test: Off</button></div>
+    <p class="hint">Swipe left / right to steer · tap or swipe up to jump<br>Keyboard: ← → and Space</p>
+    <p class="cred">Textures, light maps &amp; props: Poly Haven (CC0)<br>“Toy Car” by G. Odendahl &amp; E. Chadwick (CC0) · “Car Concept” © 2024 Darmstadt Graphics Group, by Eric Chadwick, CC BY 4.0, modified</p>
+  </div>
+</div>
+<div class="panel" id="upg">
+  <div class="card">
+    <div class="uhead"><button class="small" id="uback">‹ Back</button><h2>Upgrades</h2><span class="ucash"><i class="coin"></i><b id="ucoins">0</b></span></div>
+    <div id="ulist"></div>
+    <p class="hint">Upgrades work on every car.</p>
+  </div>
+</div>
+<div class="panel" id="over">
+  <div class="card">
+    <h2>Crash!</h2>
+    <div class="stats"><span id="odist">0 m</span><span><i class="coin"></i><b id="ocoins">0</b></span></div>
+    <p id="obest"></p>
+    <div id="omis"></div>
+    <button class="big" id="again">PLAY AGAIN</button>
+    <div class="row"><button class="small" id="home">Menu</button></div>
+  </div>
+</div>
+<style>
+#garage{padding:0;background:none;flex-direction:column;justify-content:space-between;align-items:stretch}
+.gtop{display:flex;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 14px 0}
+.gtop .gtitle{flex:1;font:800 28px 'Baloo 2';color:#fff;text-shadow:0 3px 0 var(--green),0 6px 14px rgba(0,0,0,.3);letter-spacing:.5px}
+#gback{border:0;width:46px;height:46px;border-radius:50%;background:rgba(255,250,236,.92);font:800 28px/1 'Baloo 2';color:var(--ink);box-shadow:0 3px 10px rgba(60,40,10,.2);cursor:pointer}
+.gsheet{background:var(--card);border-radius:26px 26px 0 0;padding:14px 0 max(14px,env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(40,25,10,.25);width:min(520px,100%);margin:0 auto}
+.ghead{display:flex;align-items:center;gap:12px;padding:0 16px}
+.gnm{flex:1;min-width:0}
+#gname{font:800 26px/1.05 'Baloo 2';color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gsub{font-weight:700;font-size:14px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gact{width:auto;flex:0 0 auto;margin:0;padding:10px 18px;font-size:20px}
+#gact.done{background:linear-gradient(#5cc261,#2f8f34);box-shadow:0 5px 0 #20692a}
+#gact.buy{background:linear-gradient(#ffd54a,#f0a812);box-shadow:0 5px 0 #b77a06;color:#4a2c00;display:flex;align-items:center;gap:6px}
+#gact.cant{filter:grayscale(.7);opacity:.75}
+#gact.shake{animation:gshake .35s}
+@keyframes gshake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.gcard .lock{position:absolute;top:6px;left:6px;font-style:normal;font-size:15px;background:rgba(0,0,0,.45);border-radius:50%;width:26px;height:26px;line-height:26px}
+.gcard small .coin,#gact .coin{display:inline-block;width:14px;height:14px;vertical-align:-2px}
+.gtabs{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gtabs::-webkit-scrollbar,.gcards::-webkit-scrollbar{display:none}
+.gtab{flex:0 0 auto;border:0;border-radius:999px;padding:7px 14px;font:800 15px 'Baloo 2';background:#efe4c4;color:var(--ink);cursor:pointer;display:flex;gap:6px;align-items:center}
+.gtab span{font-size:12px;background:rgba(0,0,0,.1);border-radius:999px;padding:0 7px}
+.gtab.on{background:var(--green);color:#fff}
+.gtab.on span{background:rgba(255,255,255,.25)}
+.gcards{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 6px;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gcard{flex:0 0 132px;scroll-snap-align:start;border:3px solid transparent;border-radius:18px;background:#fff;padding:0 0 8px;cursor:pointer;text-align:center;box-shadow:0 3px 10px rgba(60,40,10,.15);position:relative;overflow:hidden;font-family:'Baloo 2';color:var(--ink)}
+.gcard img{display:block;width:100%;height:86px;object-fit:cover;background:#e9dcae}
+.gcard b{display:block;font-size:15px;line-height:1.1;margin-top:6px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard small{display:block;font-size:12px;opacity:.65;font-weight:700}
+.gcard.on{border-color:var(--sun);box-shadow:0 0 0 3px rgba(255,207,63,.45),0 6px 14px rgba(60,40,10,.25)}
+.gcard.drive::after{content:'✓';position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font:800 15px/24px 'Baloo 2'}
+#garage .cred{padding:0 16px;margin-top:6px}
+</style>
+<div class="panel" id="garage">
+  <div class="gtop"><button id="gback" aria-label="Back">‹</button><span class="gtitle">Garage</span><div class="pill"><span class="coin"></span><span id="gcoins">0</span></div></div>
+  <div class="gsheet">
+    <div class="ghead"><div class="gnm"><div id="gname">Supercar</div><div id="gsub"></div></div><button class="big" id="gact">SELECT</button></div>
+    <div class="gstats" id="gstats"></div>
+    <div class="gtabs" id="gtabs"></div>
+    <div class="gcards" id="gcards"></div>
+    <p class="cred">“Toy Car” by G. Odendahl &amp; E. Chadwick (CC0) · “Car Concept” © 2024 Darmstadt Graphics Group, by Eric Chadwick, CC BY 4.0, modified</p>
+  </div>
+</div>
+<div class="panel" id="pause">
+  <div class="card"><h2>Paused</h2><button class="big" id="resume">RESUME</button></div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body></html>
